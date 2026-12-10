@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "refold-test",
+  "displayName": "Refold Test",
+  "version": "0.1.0",
+  "description": "A trial plugin from Refold with two harmless tools (echo and ping) served by a local MCP server. It exists to try the Claude directory publishing steps.",
+  "author": {
+    "name": "Refold"
+  },
+  "license": "MIT",
+  "keywords": [
+    "refold",
+    "test",
+    "echo"
+  ],
+  "privacyPolicyUrl": "https://refold.ai/privacy-policy",
+  "supportUrl": "https://www.refold.ai/contact-us",
+  "network": {
+    "hosts": []
+  }
+}
