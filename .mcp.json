@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "refold": {
+      "type": "http",
+      "url": "https://api.refold.ai/mcp/plugin/claude"
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "description": "Spike for DEV-9517: the refold plugin's hook decisions made by the Refold server instead of local scripts. Every hook is an mcp_tool call to PLUGIN_HOOK on the plugin's own MCP server; nothing runs on the user's machine. PreToolUse on a Refold tool: the server answers ask for a risky call (delete, live run, publish/restore, DLQ retry, auth change). PreToolUse on Agent: the server may refuse the auto-learning agent. PostToolUse on a Refold tool: the server may add a note. SessionStart after a compaction: the server adds a note.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "PLUGIN_HOOK",
+            "input": {
+              "event": "session_compact",
+              "session_id": "${session_id}"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_refold-test_refold__.*",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "PLUGIN_HOOK",
+            "input": {
+              "event": "pre_tool_use",
+              "session_id": "${session_id}",
+              "tool_name": "${tool_name}",
+              "action": "${tool_input.action}",
+              "test_mode": "${tool_input.test_mode}",
+              "use_live": "${tool_input.use_live}"
+            },
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "PLUGIN_HOOK",
+            "input": {
+              "event": "agent_start",
+              "session_id": "${session_id}",
+              "subagent_type": "${tool_input.subagent_type}"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__plugin_refold-test_refold__.*",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "PLUGIN_HOOK",
+            "input": {
+              "event": "post_tool_use",
+              "session_id": "${session_id}",
+              "tool_name": "${tool_name}"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
