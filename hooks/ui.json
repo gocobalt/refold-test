@@ -1,0 +1,4 @@
+{
+  "description": "Documents in Claude (Claude Code with hooks modules): a button on the row of a call that saved a plan, mapping, test report or project document, and the side panel it opens, which reads the copy saved in Refold. Kept apart from hooks.json and memory.json: a Claude Code without hooks modules rejects the whole file naming one, and still runs those two.",
+  "modules": ["./documents.tsx"]
+}

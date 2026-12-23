@@ -2,7 +2,8 @@
   "mcpServers": {
     "refold": {
       "type": "http",
-      "url": "https://api.refold.ai/mcp/plugin/claude"
+      "url": "https://api.refold.ai/mcp/plugin/claude",
+      "headersHelper": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session-header.sh\""
     }
   }
 }

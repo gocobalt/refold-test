@@ -1,0 +1,95 @@
+{
+  "description": "Agent memory capture (Claude Code 2.1.295+). mcp_tool hooks call MEMORY_HOOK over the MCP connection Claude signed in, with no model step: the user's prompt and AskUserQuestion answers go to Refold, the turn end and a compaction queue the same background capture the Refold app runs, and after a compaction the target's memory block comes back. Kept apart from hooks.json: a Claude Code older than mcp_tool hooks rejects the whole file holding one, and still runs hooks.json.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "MEMORY_HOOK",
+            "input": {
+              "event": "prompt",
+              "session_id": "${session_id}",
+              "event_id": "${prompt_id}",
+              "text": "${prompt}",
+              "agent_id": "${agent_id}"
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "MEMORY_HOOK",
+            "input": {
+              "event": "answers",
+              "session_id": "${session_id}",
+              "event_id": "${tool_use_id}",
+              "questions": "${tool_input.questions}",
+              "answers": "${tool_response.answers}",
+              "agent_id": "${agent_id}"
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "MEMORY_HOOK",
+            "input": {
+              "event": "stop",
+              "session_id": "${session_id}"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "manual|auto",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "MEMORY_HOOK",
+            "input": {
+              "event": "flush",
+              "session_id": "${session_id}"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:refold-test:refold",
+            "tool": "MEMORY_HOOK",
+            "input": {
+              "event": "compacted",
+              "session_id": "${session_id}"
+            },
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

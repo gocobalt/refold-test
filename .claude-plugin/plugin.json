@@ -2,8 +2,8 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "refold-test",
   "displayName": "Refold Test",
-  "version": "0.3.0",
-  "description": "A trial plugin from Refold with two harmless skills (echo and ping) and server-decided hooks. It exists to try the Claude directory publishing steps.",
+  "version": "0.4.0",
+  "description": "A trial plugin from Refold that mirrors the Refold plugin's hooks, document panel and connector skill. It exists to try the Claude directory checks.",
   "author": {
     "name": "Refold"
   },
@@ -14,5 +14,9 @@
     "echo"
   ],
   "privacyPolicyUrl": "https://refold.ai/privacy-policy",
-  "supportUrl": "https://www.refold.ai/contact-us"
+  "hooks": [
+    "./hooks/memory.json",
+    "./hooks/ui.json"
+  ],
+  "types": "./types/index.d.ts"
 }

@@ -1,13 +1,25 @@
 {
-  "description": "Spike 2 for DEV-9517: a risky-call guard whose decision the directory can read. The matcher names each irreversible Refold tool; the script always answers ask with a fixed reason and reads nothing.",
+  "description": "Risky Refold calls ask the user first, even when the tool is allowlisted. Each matcher names the tools; each script prints one fixed ask answer and reads nothing.",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "mcp__.*__(RETRY_DLQ_MESSAGES|RETRY_NODE|resolve_dlq_message|update_dlq_message|set_dlq_analyses|RUN_DESTINATION_WORKFLOW)$",
+        "matcher": "mcp__.*__(RETRY_DLQ_MESSAGES|RETRY_NODE|resolve_dlq_message|update_dlq_message|set_dlq_analyses|RUN_DESTINATION_WORKFLOW|EDIT_DLQ)$",
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/ask-irreversible.sh",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/ask-irreversible.sh"],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__(PUBLISH_CONNECTOR|PUBLISH_WORKFLOW_VERSION|RESTORE_WORKFLOW_VERSION|RUN_WORKFLOW_LIVE)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/ask-live-change.sh"],
             "timeout": 5
           }
         ]
