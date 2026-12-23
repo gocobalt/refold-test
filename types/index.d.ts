@@ -15,3 +15,9 @@ export type Shown = {
   /** The saved document as Markdown, or what went wrong. */
   text: string
 }
+
+declare module 'claude-code' {
+  interface PluginState {
+    'refold-test': { shown: Shaped<Shown | null> }
+  }
+}

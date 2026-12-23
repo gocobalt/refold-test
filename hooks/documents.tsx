@@ -3,18 +3,13 @@
 // The panel never draws what Claude wrote: it reads the document back from Refold, so what the user reads before
 // approving a plan is what was saved: all of its text, header included, which is exactly what the approval covers
 // (the flow diagram is not part of it). It only reads; the approval is Claude's question in the chat.
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { DocumentRef, Shown } from '../types'
 
 const PANE = 'refold-document'
-// The open document lives in this module only: never in Claude Code's session state. A plugin reload clears it, and
-// the panel then says no document is open until the user clicks a document's button again.
-let current: Shown | null = null
-const setShown = ($: EngineInterface, fn: (was: Shown | null) => Shown | null): void => {
-  current = fn(current)
-  $.ui.invalidate('ui.render')
-}
+const shown = atom({ plugin: 'refold-test', key: 'shown' } as const, null, { shape: 'shown-1' })
 
 type Json = Record<string, unknown>
 type Call = (server: string, tool: string, args: Json) => Promise<{ content: readonly unknown[]; isError: boolean }>
@@ -264,7 +259,7 @@ let loads = 0
 
 async function show($: EngineInterface, ref: DocumentRef): Promise<void> {
   const load_ = ++loads
-  setShown($, was => (was !== null && isSame(was.ref, ref) ? { ...was, ref } : { ref, status: 'loading' as const, note: '', text: '' }))
+  await update($, shown, was => (was !== null && isSame(was.ref, ref) ? { ...was, ref } : { ref, status: 'loading' as const, note: '', text: '' }))
   let next: Shown
   try {
     const { note, text } = await load((s, t, a) => $.mcp.call(s, t, a), ref)
@@ -275,7 +270,7 @@ async function show($: EngineInterface, ref: DocumentRef): Promise<void> {
     next = { ref, status: 'failed', note: '', text: error instanceof Error ? error.message : String(error) }
   }
   // Another document may have been opened, or a newer load started, while this one loaded.
-  setShown($, now => (load_ === loads && now !== null && isSame(now.ref, ref) ? next : now))
+  await update($, shown, now => (load_ === loads && now !== null && isSame(now.ref, ref) ? next : now))
 }
 
 async function openPanel($: EngineInterface, ref: DocumentRef): Promise<void> {
@@ -358,7 +353,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Markdown, Text } = $.ui.resolve(e)
-    const doc = current
+    const doc = await read($, shown)
     if (doc === null) return <Text dimColor>No document is open.</Text>
     return (
       <Box flexDirection="column" gap={1}>

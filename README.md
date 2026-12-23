@@ -61,9 +61,8 @@ document's button, never text from the conversation or your files.
 Refold records each `MANAGE_TEST_REPORT`, `GET_MAPPING` and `read_file` call (tool name, arguments, result) in your
 organization's tool audit log, and keeps a short note of it in the session's history, as it does for every such call.
 
-**What it keeps.** Nothing in Claude Code's stored data: the open document (its kind, ids, title and the text it last
-loaded) stays in the panel's memory and is gone when the plugin reloads. It sends only the ids in the table above,
-which came from Refold in the first place.
+**What it reads.** Its own stored data (`state.get`): which document is open (its kind, ids and title) and the text it
+last loaded. Of that, it sends only the ids in the table above, which came from Refold in the first place.
 
 ### Stores
 
