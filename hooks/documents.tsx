@@ -312,23 +312,6 @@ function openButton(els: any, key: string, ref: DocumentRef, onPress: () => void
 }
 
 export const register: Register = on => {
-  // An open plan follows what happens to it: a new version, or the user's answer (recorded just after the question).
-  // A new plan saved while one is open replaces it, so the panel shows the plan Claude is about to ask about.
-  on('tool.call', async ($, e, next) => {
-    const ran = await next(e)
-    const tool: string = e.tool
-    const openDoc = await read($, shown)
-    if (openDoc === null || openDoc.ref.kind !== 'plan') return ran
-    if (/__GEN_DOC$/.test(tool)) {
-      const saved = 'deny' in ran && ran.deny ? null : ran.isError ? null : savedBy(tool, e, ran.result ?? ran.content) // an MCP call's arguments are on `e` itself
-      if (saved !== null) $.clock.after(1500, () => show($, saved))
-    } else if (tool === 'AskUserQuestion') {
-      // Refold records the answer just after the question returns; a slow save is caught by the second read.
-      for (const ms of [1500, 5000]) $.clock.after(ms, () => show($, openDoc.ref))
-    }
-    return ran
-  })
-
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const row = await next(e)
     const ref = savedByCall(e.props)

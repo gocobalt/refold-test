@@ -41,13 +41,28 @@ All of it goes to the Refold MCP server, `https://api.refold.ai/mcp/plugin/claud
 
 ### The document panel: `hooks/documents.tsx`
 
-The panel is a mod (`hooks/ui.json` lists it under `modules`). What it does with each capability the directory names:
+The panel is a mod (`hooks/ui.json` lists it under `modules`). It shows a document Refold saved, read back from Refold.
+It does not watch the conversation: it has no `tool.call` hook.
 
-| Capability | Where | When | What it reads or sends | Where it goes |
-|---|---|---|---|---|
-| Calls tools itself (`$.mcp.call`, `hooks/documents.tsx` line 265) | `show()` | Only when you click **Open** or **Refresh** on a saved document, or when the open plan is saved again or you answer Claude's question about it | Calls `MANAGE_CONTEXT` (`action=get`, `include_plan=true`, `target=workflow:<id>`), `MANAGE_TEST_REPORT` (`action=get`, `report_id`), `GET_MAPPING` (`policy_id`, `limit`, `offset`) or `read_file` (the saved file's path). It sends only these ids and paths | The Refold MCP server of this plugin, `https://api.refold.ai/mcp/plugin/claude`, over your sign-in |
-| Reads its own stored data (`state.get`) | `read($, shown)` | When it draws the panel | Its own record of which document is open (kind, ids, title) and the text it last loaded from Refold. It sends none of it except the ids above, which came from Refold in the first place | Nowhere else |
-| Reads the conversation (a hook on `tool.call`) | `on('tool.call', …)` | After each tool call while a plan is open | Only the tool's name and, for Refold's `GEN_DOC`, the ids in its result. No message, prompt or answer text is read or sent | Nowhere; it only decides whether to reload the open plan from Refold |
+**What it sends, and where.** Only when you click **Open** or **Refresh**, the mod calls one tool itself with `$.mcp.call`
+(`hooks/documents.tsx` line 265). The call goes to this plugin's own Refold MCP server,
+`https://api.refold.ai/mcp/plugin/claude`, over your sign-in. It sends the document's ids, taken from the saved
+document's button, never text from the conversation or your files.
+
+**What each call does on Refold** (Refold's own tools, which the directory does not know):
+
+| Call | Sends | What Refold does with it | Returns |
+|---|---|---|---|
+| `MANAGE_CONTEXT` `action=get include_plan=true target=workflow:<id>` | the workflow id | Reads the workflow's saved plan. It does not change which workflow your session works on. The first time your session looks at that workflow, Refold copies the workflow's files into your session's Refold workspace (it never overwrites one). Not recorded in the tool audit log | the plan |
+| `MANAGE_TEST_REPORT` `action=get report_id=<id>` | the report id | Reads the saved test report. Changes nothing | the report |
+| `GET_MAPPING` `policy_id limit offset` | the mapping id, page size and offset | Reads the saved field mapping, up to 200 rows a page. Changes nothing | one page of the mapping |
+| `read_file` `file_path` | the saved file's path in Refold | Reads that file from your org's Refold storage. Changes nothing | the file's text |
+
+Refold records each `MANAGE_TEST_REPORT`, `GET_MAPPING` and `read_file` call (tool name, arguments, result) in your
+organization's tool audit log, and keeps a short note of it in the session's history, as it does for every such call.
+
+**What it reads.** Its own stored data (`state.get`): which document is open (its kind, ids and title) and the text it
+last loaded. Of that, it sends only the ids in the table above, which came from Refold in the first place.
 
 ### Stores
 
