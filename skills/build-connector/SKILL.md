@@ -90,7 +90,7 @@ Pagination belongs to each list action: save the config that advanced on that ac
 (`EditAction action=UPDATE … pagination=<config>`),
 since list actions often keep their records at different paths (`data.people`, `data.companies`).
 EditAction then checks the saved config and returns `pagination_check`; anything but `advanced`, or a
-`next_step`, means that list action is not done. Check every list action — one passing check proves
+`next_step`, means that list action is not done. Check every list action — one successful check proves
 nothing about the others. An `inconclusive` check is not a success: fix it, or report that action's
 pagination as unverified. Set it on the connector (`EditConnector action=SETUP pagination`) only when
 every list action shares it.
