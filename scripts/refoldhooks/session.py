@@ -163,9 +163,6 @@ class ClientSession:
     def resolve(cls, wait_for_window_s: float = 0.0) -> ClientSession:
         """``wait_for_window_s``: how long to wait for the SessionStart hook to record this window —
         the headersHelper can run while that hook is still starting."""
-        override = (os.environ.get(ENV_OVERRIDE) or "").strip()
-        if _VALID.match(override):
-            return cls(override, "env")
         path = _data_dir() / _ID_FILE
         try:
             existing = path.read_text(encoding="utf-8").strip()

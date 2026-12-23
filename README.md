@@ -25,7 +25,7 @@ directory's publishing steps end to end. It is not a product and does nothing us
 |---|---|---|
 | `hooks/ask-irreversible.sh` | Before a call to `RETRY_DLQ_MESSAGES`, `RETRY_NODE`, `resolve_dlq_message`, `update_dlq_message`, `set_dlq_analyses`, `RUN_DESTINATION_WORKFLOW` or `EDIT_DLQ` | Prints one fixed answer: ask you to confirm. Reads nothing, sends nothing |
 | `hooks/ask-live-change.sh` | Before a call to `PUBLISH_CONNECTOR`, `PUBLISH_WORKFLOW_VERSION`, `RESTORE_WORKFLOW_VERSION` or `RUN_WORKFLOW_LIVE` | Prints one fixed answer: ask you to confirm. Reads nothing, sends nothing |
-| `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/refold session-header` | When Claude connects to the Refold MCP server (`headersHelper`) | Prints the `X-Refold-Session` header: `REFOLD_SESSION` if set, else a random id kept in `~/.refold/session-id` plus a hash of the conversation id. Starts no program but `ps` |
+| `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/refold session-header` | When Claude connects to the Refold MCP server (`headersHelper`) | Prints the `X-Refold-Session` header: a random id kept in `~/.refold/session-id` plus a hash of the conversation id. Starts no program but `ps` |
 | Document panel (`hooks/documents.tsx`) | When a Refold call saved a plan, mapping, test report or project document | Adds an **Open** button under that call |
 
 No hook ever answers allow.
