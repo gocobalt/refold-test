@@ -21,20 +21,12 @@ with refold-test".
 
 ## What this plugin runs, sends and stores
 
-- **Runs:** nothing on your machine. It has two skill files, one remote MCP server and hooks of type
-  `mcp_tool` only. No scripts, programs or local commands.
-- **Sends:** the hooks call the `PLUGIN_HOOK` tool on the Refold MCP server
-  (`https://api.refold.ai/mcp/plugin/claude`) over the connection you signed in to:
-
-  | When | What it sends | What comes back |
-  |---|---|---|
-  | Before a Refold tool call | session id, tool name, and that call's `action`, `test_mode`, `use_live` | `ask` for a risky call (delete, live run, publish or restore, DLQ retry, auth change), else nothing |
-  | Before an `Agent` call | session id, the subagent type | `deny` for the auto-learning agent when learning is off or at its limit, else nothing |
-  | After a Refold tool call | session id, tool name | at most a short note for Claude |
-  | After a compaction | session id | at most a short note for Claude |
-
-  Hooks never return `allow`. No prompt text, file content or tool result is sent.
-- **Stores:** nothing on your machine.
+- **Runs:** one shell script, `hooks/ask-irreversible.sh`, before a call to a Refold tool that cannot be undone
+  (`RETRY_DLQ_MESSAGES`, `RETRY_NODE`, `resolve_dlq_message`, `update_dlq_message`, `set_dlq_analyses`,
+  `RUN_DESTINATION_WORKFLOW`). It always prints the same answer: ask the user to confirm the call. It reads
+  nothing and never answers allow or deny.
+- **Sends:** nothing. The hook makes no network call. The Refold MCP server is reached only by Claude's own tool calls.
+- **Stores:** nothing.
 
 ## Privacy
 
