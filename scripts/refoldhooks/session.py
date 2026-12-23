@@ -4,12 +4,11 @@ The plugin MCP server keys a session by (server, surface, linked account). A
 linked account is the END CUSTOMER's, so several people often share one; the
 session header splits them. The id is ``<person>-<window>``:
 
-1. ``REFOLD_SESSION`` (env) wins, so a user can pin a session explicitly.
-2. ``<person>`` is a random id minted ONCE per machine user and persisted at
+1. ``<person>`` is a random id minted ONCE per machine user and persisted at
    ``~/.refold/session-id`` (a fixed path on purpose: the MCP ``headersHelper``
    does not receive ``CLAUDE_PLUGIN_DATA`` while hooks do, and every reader
    must land on the same file).
-3. ``<window>`` is one partition per Claude Code conversation — measured
+2. ``<window>`` is one partition per Claude Code conversation — measured
    2026-10-06: with one shared id a second window's MANAGE_CONTEXT retargeted
    the first mid-build and its write_file landed in the other window's
    workspace. Claude Code gives its session id only to hooks, so the
@@ -40,7 +39,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 HEADER = "X-Refold-Session"
-ENV_OVERRIDE = "REFOLD_SESSION"
 _ID_FILE = "session-id"
 _WINDOWS_DIR = "windows"
 _VALID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -157,7 +155,7 @@ class ClientSession:
     """A resolved session id and where it came from (for ``refold doctor``)."""
 
     id: str
-    source: str  # "env" | "file" | "minted"
+    source: str  # "file" | "minted"
 
     @classmethod
     def resolve(cls, wait_for_window_s: float = 0.0) -> ClientSession:
@@ -192,4 +190,4 @@ class ClientSession:
         return {HEADER: self.id}
 
 
-__all__ = ["ClientSession", "HEADER", "ENV_OVERRIDE", "claude_pid", "record_window"]
+__all__ = ["ClientSession", "HEADER", "claude_pid", "record_window"]
