@@ -41,28 +41,20 @@ All of it goes to the Refold MCP server, `https://api.refold.ai/mcp/plugin/claud
 
 ### The document panel: `hooks/documents.tsx`
 
-The panel is a mod (`hooks/ui.json` lists it under `modules`). It shows a document Refold saved, read back from Refold.
-It does not watch the conversation: it has no `tool.call` hook.
+The panel is a mod (`hooks/ui.json` lists it under `modules`). It shows a document Refold saved, as Refold returns it
+when Claude reads it back. **The panel calls no tool and sends nothing itself.**
 
-**What it sends, and where.** Only when you click **Open** or **Refresh**, the mod calls one tool itself with `$.mcp.call`
-(`hooks/documents.tsx` line 265). The call goes to this plugin's own Refold MCP server,
-`https://api.refold.ai/mcp/plugin/claude`, over your sign-in. It sends the document's ids, taken from the saved
-document's button, never text from the conversation or your files.
+**How a document gets into it.** When you click a saved document's button, the panel puts a request in your prompt box
+(`$.prompt.fill`), for example: "Show "Implementation plan" in the Refold panel: call MANAGE_CONTEXT with action=get,
+include_plan=true, target=workflow:<id>". Nothing is sent until you press Enter. Claude then makes that call, as any
+other tool call you can see and approve, and the panel draws its result.
 
-**What each call does on Refold** (Refold's own tools, which the directory does not know):
+**What it reads.** The results of Claude's own calls to four Refold tools, through a `tool.call` hook, and only for the
+document that is open: `MANAGE_CONTEXT` (`include_plan=true`), `MANAGE_TEST_REPORT`, `GET_MAPPING` and `read_file`.
+It ignores every other call. To refresh, ask Claude to read the document again.
 
-| Call | Sends | What Refold does with it | Returns |
-|---|---|---|---|
-| `MANAGE_CONTEXT` `action=get include_plan=true target=workflow:<id>` | the workflow id | Reads the workflow's saved plan. It does not change which workflow your session works on. The first time your session looks at that workflow, Refold copies the workflow's files into your session's Refold workspace (it never overwrites one). Not recorded in the tool audit log | the plan |
-| `MANAGE_TEST_REPORT` `action=get report_id=<id>` | the report id | Reads the saved test report. Changes nothing | the report |
-| `GET_MAPPING` `policy_id limit offset` | the mapping id, page size and offset | Reads the saved field mapping, up to 200 rows a page. Changes nothing | one page of the mapping |
-| `read_file` `file_path` | the saved file's path in Refold | Reads that file from your org's Refold storage. Changes nothing | the file's text |
-
-Refold records each `MANAGE_TEST_REPORT`, `GET_MAPPING` and `read_file` call (tool name, arguments, result) in your
-organization's tool audit log, and keeps a short note of it in the session's history, as it does for every such call.
-
-**What it reads.** Its own stored data (`state.get`): which document is open (its kind, ids and title) and the text it
-last loaded. Of that, it sends only the ids in the table above, which came from Refold in the first place.
+**What it keeps.** In Claude Code's session state (`state.get` / `state.set`): which document is open (its kind, ids
+and title) and the text Refold last returned for it. It never sends any of it anywhere.
 
 ### Stores
 

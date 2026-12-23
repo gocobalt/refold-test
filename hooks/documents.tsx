@@ -1,8 +1,9 @@
 // The button on a call that saved a document in Refold, and the side panel that shows the saved copy.
 //
-// The panel never draws what Claude wrote: it reads the document back from Refold, so what the user reads before
-// approving a plan is what was saved: all of its text, header included, which is exactly what the approval covers
-// (the flow diagram is not part of it). It only reads; the approval is Claude's question in the chat.
+// The panel never draws what Claude wrote: it draws what Refold returned when Claude read the document back, so what
+// the user reads before approving a plan is what was saved: all of its text, header included, which is exactly what
+// the approval covers (the flow diagram is not part of it). The panel calls no tool itself: its button puts the read
+// request in the prompt box, and the user sends it.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
@@ -12,7 +13,6 @@ const PANE = 'refold-document'
 const shown = atom({ plugin: 'refold-test', key: 'shown' } as const, null, { shape: 'shown-1' })
 
 type Json = Record<string, unknown>
-type Call = (server: string, tool: string, args: Json) => Promise<{ content: readonly unknown[]; isError: boolean }>
 
 const LABEL = { plan: 'Implementation plan', mapping: 'Field mapping', report: 'Test report', file: 'Open document', map: 'Process map' } as const
 // The project's process map: one JSON file per project, saved by Refold's process map hook when it is written.
@@ -21,7 +21,6 @@ const MAP_PATH = '/artifacts/process-map.json'
 const MAX_TEXT = 90_000
 const READ_LINES = 2000
 const MAPPING_PAGE = 200
-const MAPPING_PAGES = 5
 
 const isJson = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '')
@@ -197,80 +196,78 @@ export function reportText(report: Json): string {
   return [str(report.summary), '', '| Id | Expected | Result | Why |', '| --- | --- | --- | --- |', ...rows].join('\n').trim()
 }
 
-async function resultOf(call: Call, server: string, tool: string, args: Json): Promise<string> {
-  const { content, isError } = await call(server, tool, args)
-  const text = textOf(content)
-  if (isError) throw new Error(text.slice(0, 300) || 'Refold did not answer')
-  return text
+/** What Claude is asked to call to read the document back from Refold. */
+export function readRequest(ref: DocumentRef): string {
+  const how =
+    ref.kind === 'plan'
+      ? `MANAGE_CONTEXT with action=get, include_plan=true, target=workflow:${ref.workflowId}`
+      : ref.kind === 'report'
+        ? `MANAGE_TEST_REPORT with action=get, report_id=${ref.reportId}${ref.workflowId ? `, target=test:${ref.workflowId}` : ''}`
+        : ref.kind === 'mapping'
+          ? `GET_MAPPING with policy_id=${ref.policyId}, limit=${MAPPING_PAGE}, offset=0`
+          : `read_file with file_path=${ref.path}, limit=${READ_LINES}${ref.target ? `, target=${ref.target}` : ''}`
+  return `Show "${ref.title}" in the Refold panel: call ${how}. The panel shows the result, so don't repeat it in the chat.`
 }
 
-async function jsonOf(call: Call, server: string, tool: string, args: Json): Promise<Json> {
-  const body = jsonIn(await resultOf(call, server, tool, args))
-  if (body === null || body.success === false) throw new Error(str(body?.error) || 'Refold sent no document')
-  return body
+function finished(ref: DocumentRef, note: string, text: string): Shown {
+  const isCut = text.length > MAX_TEXT
+  const cut = ref.kind === 'plan' ? 'Too long to show here in full: read it on the project\'s Documents page before approving.' : 'Too long to show here in full: the rest is in Refold.'
+  return { ref, status: 'ready', note: isCut ? `${note} · ${cut}` : note, text: withoutImages(isCut ? `${text.slice(0, MAX_TEXT)}\n\n…${cut}` : text) }
 }
 
-/** The document as it is saved in Refold now. */
-export async function load(call: Call, ref: DocumentRef): Promise<Pick<Shown, 'note' | 'text'>> {
+/** The open document, from a finished Refold read call Claude made; null when the call read something else. */
+export function readBy(ref: DocumentRef, tool: string, input: Json, text: string, isError: boolean): Shown | null {
+  const named = /^mcp__(.*refold.*)__(MANAGE_CONTEXT|MANAGE_TEST_REPORT|GET_MAPPING|read_file)$/i.exec(tool)
+  if (!named || named[1] !== ref.server) return null
+  const name = named[2]
+  const isMine =
+    ref.kind === 'plan'
+      ? name === 'MANAGE_CONTEXT' && input.include_plan === true && str(input.target) === `workflow:${ref.workflowId}`
+      : ref.kind === 'report'
+        ? name === 'MANAGE_TEST_REPORT' && str(input.report_id) === ref.reportId
+        : ref.kind === 'mapping'
+          ? name === 'GET_MAPPING' && str(input.policy_id) === ref.policyId
+          : name === 'read_file' && str(input.file_path) === ref.path
+  if (!isMine) return null
+  const failed = (why: string): Shown => ({ ref, status: 'failed', note: '', text: why.slice(0, 300) })
+  if (isError) return failed(text || 'Refold did not answer')
   if (ref.kind === 'plan') {
-    const { plan } = await jsonOf(call, ref.server, 'MANAGE_CONTEXT', { action: 'get', include_plan: true, target: `workflow:${ref.workflowId}` })
-    if (!isJson(plan) || !str(plan.content)) throw new Error('This workflow has no saved plan')
-    return { note: planNote(plan), text: planText(plan) }
+    const plan = jsonIn(text)?.plan
+    return isJson(plan) && str(plan.content) ? finished(ref, planNote(plan), planText(plan)) : failed('This workflow has no saved plan')
   }
   if (ref.kind === 'report') {
-    const target = ref.workflowId ? { target: `test:${ref.workflowId}` } : {}
-    const { report } = await jsonOf(call, ref.server, 'MANAGE_TEST_REPORT', { action: 'get', report_id: ref.reportId, ...target })
-    if (!isJson(report)) throw new Error('Refold sent no test report')
-    return { note: `${str(report.overall).replace(/_/g, ' ')} · ${str(report.met)} met, ${str(report.failed)} failed, ${str(report.not_verified)} not verified`, text: reportText(report) }
+    const report = jsonIn(text)?.report
+    if (!isJson(report)) return failed('Refold sent no test report')
+    return finished(ref, `${str(report.overall).replace(/_/g, ' ')} · ${str(report.met)} met, ${str(report.failed)} failed, ${str(report.not_verified)} not verified`, reportText(report))
   }
   if (ref.kind === 'mapping') {
-    const entities: Json[] = []
-    let offset: unknown = 0
-    let note = ''
-    for (let page = 0; page < MAPPING_PAGES && typeof offset === 'number'; page++) {
-      const body = await jsonOf(call, ref.server, 'GET_MAPPING', { policy_id: ref.policyId, limit: MAPPING_PAGE, offset })
-      entities.push(...list(body.entities).filter(e => list(e.field_mappings).length > 0))
-      offset = body.next_offset
-      note = typeof offset === 'number' ? `The first ${offset} fields` : ''
-    }
+    const body = jsonIn(text)
+    if (body === null) return failed('Refold sent no mapping')
+    const entities = list(body.entities).filter(e => list(e.field_mappings).length > 0)
     const count = entities.reduce((n, e) => n + list(e.field_mappings).length, 0)
-    return { note: note || `${count} ${count === 1 ? 'field' : 'fields'} mapped`, text: mappingText(entities) }
+    const note = typeof body.next_offset === 'number' ? `The first ${body.next_offset} fields: ask Claude for the next page` : `${count} ${count === 1 ? 'field' : 'fields'} mapped`
+    return finished(ref, note, mappingText(entities))
   }
-  const text = await resultOf(call, ref.server, 'read_file', { file_path: ref.path, limit: READ_LINES, ...(ref.target ? { target: ref.target } : {}) })
   // read_file answers a refusal (a missing file, another session's artifact) as plain text, not as an error.
-  if (/^\s*(error|\[blocked)/i.test(text)) throw new Error(text.replace(/^\s*error:\s*/i, '').slice(0, 300))
+  if (/^\s*(error|\[blocked)/i.test(text)) return failed(text.replace(/^\s*error:\s*/i, ''))
   const lines = text.split('\n')
   const isNumbered = /^\s*\d+(\t|→)/.test(lines[0] ?? '')
   const body = isNumbered ? lines.map(l => l.replace(/^\s*\d+(\t|→)/, '')).join('\n') : text
-  // read_file returns at most READ_LINES lines: a file that fills them may go on.
   const isCut = lines.filter(l => /^\s*\d+(\t|→)/.test(l)).length >= READ_LINES
   if (ref.kind === 'map') {
     const map = jsonIn(body)
-    if (map === null) throw new Error(isCut ? 'The process map is too long to show here: open it in Refold' : 'Refold sent a process map that could not be read')
-    return { note: mapNote(map), text: mapText(map) }
+    return map === null ? failed(isCut ? 'The process map is too long to show here: open it in Refold' : 'Refold sent a process map that could not be read') : finished(ref, mapNote(map), mapText(map))
   }
-  return { note: isCut ? `${ref.path} · Too long to show here in full: the rest is in Refold.` : ref.path, text: body.replace(/^---\n[\s\S]*?\n---\n/, '') }
+  return finished(ref, isCut ? `${ref.path} · Too long to show here in full: the rest is in Refold.` : ref.path, body.replace(/^---\n[\s\S]*?\n---\n/, ''))
 }
 
 const isSame = (a: DocumentRef, b: DocumentRef): boolean => JSON.stringify({ ...a, title: '' }) === JSON.stringify({ ...b, title: '' })
 
-// Loads can overlap (Refresh, the refresh after an answer): only the newest one started is drawn.
-let loads = 0
-
+/** Opens the document as waiting, and puts the read request in the prompt box: the user sends it, Claude reads the
+ * document from Refold, and the tool.call hook below draws the result. The panel itself calls no tool. */
 async function show($: EngineInterface, ref: DocumentRef): Promise<void> {
-  const load_ = ++loads
   await update($, shown, was => (was !== null && isSame(was.ref, ref) ? { ...was, ref } : { ref, status: 'loading' as const, note: '', text: '' }))
-  let next: Shown
-  try {
-    const { note, text } = await load((s, t, a) => $.mcp.call(s, t, a), ref)
-    const isCut = text.length > MAX_TEXT
-    const cut = ref.kind === 'plan' ? 'Too long to show here in full: read it on the project\'s Documents page before approving.' : 'Too long to show here in full: the rest is in Refold.'
-    next = { ref, status: 'ready', note: isCut ? `${note} · ${cut}` : note, text: withoutImages(isCut ? `${text.slice(0, MAX_TEXT)}\n\n…${cut}` : text) }
-  } catch (error) {
-    next = { ref, status: 'failed', note: '', text: error instanceof Error ? error.message : String(error) }
-  }
-  // Another document may have been opened, or a newer load started, while this one loaded.
-  await update($, shown, now => (load_ === loads && now !== null && isSame(now.ref, ref) ? next : now))
+  await $.prompt.fill({ text: readRequest(ref) })
 }
 
 async function openPanel($: EngineInterface, ref: DocumentRef): Promise<void> {
@@ -312,6 +309,18 @@ function openButton(els: any, key: string, ref: DocumentRef, onPress: () => void
 }
 
 export const register: Register = on => {
+  // The open document follows Claude's own read calls: the first one the panel asked for, and any later one (a
+  // refresh is Claude reading it again). Nothing here calls a tool or sends anything.
+  on('tool.call', async ($, e, next) => {
+    const ran = await next(e)
+    if ('deny' in ran && ran.deny) return ran
+    const open = await read($, shown)
+    if (open === null) return ran
+    const got = readBy(open.ref, e.tool, e as unknown as Json, textOf(ran.text ?? ran.result), ran.isError === true)
+    if (got !== null) await update($, shown, now => (now !== null && isSame(now.ref, open.ref) ? got : now))
+    return ran
+  })
+
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const row = await next(e)
     const ref = savedByCall(e.props)
@@ -352,17 +361,14 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Button, Markdown, Text } = $.ui.resolve(e)
+    const { Box, Markdown, Text } = $.ui.resolve(e)
     const doc = await read($, shown)
     if (doc === null) return <Text dimColor>No document is open.</Text>
     return (
       <Box flexDirection="column" gap={1}>
-        <Box gap={1} justifyContent="space-between">
-          <Text bold>{doc.ref.title}</Text>
-          <Button key="refresh" label="Refresh" onPress={() => show($, doc.ref)} />
-        </Box>
+        <Text bold>{doc.ref.title}</Text>
         {doc.note !== '' && <Text dimColor>{doc.note}</Text>}
-        {doc.status === 'loading' && <Text dimColor>Loading from Refold…</Text>}
+        {doc.status === 'loading' && <Text dimColor>Send the request in the prompt box: Claude reads it from Refold, and it shows here.</Text>}
         {doc.status === 'failed' && <Text color="error">Could not load it from Refold: {doc.text}</Text>}
         {doc.status === 'ready' && <Markdown text={doc.text} />}
       </Box>
