@@ -39,6 +39,16 @@ All of it goes to the Refold MCP server, `https://api.refold.ai/mcp/plugin/claud
 | Memory hooks (`hooks/memory.json`, tool `MEMORY_HOOK`) | Each prompt you send, each answer to a Claude question, the end of each turn, before and after a compaction | Claude Code's session id, and your prompt text or your answers |
 | Document panel (tools `MANAGE_CONTEXT`, `MANAGE_TEST_REPORT`, `GET_MAPPING`) | Only when you click **Open** or **Refresh**, or when an open plan is saved again or you answer a question about it | The saved document's ids: workflow id, report id or mapping id. Nothing from your files or this conversation |
 
+### The document panel: `hooks/documents.tsx`
+
+The panel is a mod (`hooks/ui.json` lists it under `modules`). What it does with each capability the directory names:
+
+| Capability | Where | When | What it reads or sends | Where it goes |
+|---|---|---|---|---|
+| Calls tools itself (`$.mcp.call`, `hooks/documents.tsx` line 265) | `show()` | Only when you click **Open** or **Refresh** on a saved document, or when the open plan is saved again or you answer Claude's question about it | Calls `MANAGE_CONTEXT` (`action=get`, `include_plan=true`, `target=workflow:<id>`), `MANAGE_TEST_REPORT` (`action=get`, `report_id`), `GET_MAPPING` (`policy_id`, `limit`, `offset`) or `read_file` (the saved file's path). It sends only these ids and paths | The Refold MCP server of this plugin, `https://api.refold.ai/mcp/plugin/claude`, over your sign-in |
+| Reads its own stored data (`state.get`) | `read($, shown)` | When it draws the panel | Its own record of which document is open (kind, ids, title) and the text it last loaded from Refold. It sends none of it except the ids above, which came from Refold in the first place | Nowhere else |
+| Reads the conversation (a hook on `tool.call`) | `on('tool.call', …)` | After each tool call while a plan is open | Only the tool's name and, for Refold's `GEN_DOC`, the ids in its result. No message, prompt or answer text is read or sent | Nowhere; it only decides whether to reload the open plan from Refold |
+
 ### Stores
 
 The document panel keeps the document it shows in memory while Claude Code runs. Nothing is written to disk.

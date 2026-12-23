@@ -7,8 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/ask-irreversible.sh"],
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/ask-irreversible.sh",
             "timeout": 5
           }
         ]
@@ -19,7 +18,9 @@
           {
             "type": "command",
             "command": "sh",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/ask-live-change.sh"],
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/ask-live-change.sh"
+            ],
             "timeout": 5
           }
         ]

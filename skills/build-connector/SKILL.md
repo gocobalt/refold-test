@@ -39,7 +39,7 @@ Confirm the full list with the user once, then build all of it. Never trim it to
 ## 2. Actions
 
 `ManageAction` reads them (`LIST` / `GET`) and `EditAction` writes them, by `action`: `ADD` per operation, `UPDATE`
-to change (it keeps what you leave out, and replaces whole each argument you pass — `GET` first when you change the
+to change (it keeps what you leave out, and replaces whole each argument you send — `GET` first when you change the
 fields, the body or a request map), `DELETE` to remove. On an
 existing target read it first: `ManageConnector action=GET` for a universal connector (auth, base URL,
 identifier and actions), `ManageAction action=LIST` for a native app. Keep action ids stable.
@@ -75,7 +75,7 @@ while a connection uses the profile. A native app has no profiles here: its auth
 `MANAGE_LINKED_ACCOUNT action=LIST` → ask the user which account to test as →
 `SET_LINKED_ACCOUNT action=SELECT linked_account_id=<their pick>`. Every live call (EXECUTE_PHANTOM_NODE, ManageAction's
 pagination check, SETUP's identifier check) then acts as that account. If SELECT says it is not connected:
-`SET_LINKED_ACCOUNT action=CONNECT target=connector:<slug>` for the user's connect link (pass `auth_type` when the connector
+`SET_LINKED_ACCOUNT action=CONNECT target=connector:<slug>` for the user's connect link (send `auth_type` when the connector
 supports several) → `action=WAIT_FOR_CONNECTION target=connector:<slug>`. Then `EXECUTE_PHANTOM_NODE application_slug=<slug> action_id=<id> usage=<why>` on one action and `EditAction action=CHECK_PAGINATION` when the action lists
 records. Fix what fails before adding more actions.
 
@@ -91,12 +91,12 @@ Pagination belongs to each list action: save the config that advanced on that ac
 since list actions often keep their records at different paths (`data.people`, `data.companies`).
 EditAction then checks the saved config and returns `pagination_check`; anything but `advanced`, or a
 `next_step`, means that list action is not done. Check every list action — one passing check proves
-nothing about the others. An `inconclusive` check is not a pass: fix it, or report that action's
+nothing about the others. An `inconclusive` check is not a success: fix it, or report that action's
 pagination as unverified. Set it on the connector (`EditConnector action=SETUP pagination`) only when
 every list action shares it.
 
 A body field that holds a whole object or array (an address, a list of tags) is `type: json`, placed in
-the body as `"{{field}}"`; pass it an object and it is sent as JSON. Don't split it into one text field
+the body as `"{{field}}"`; give it an object and it is sent as JSON. Don't split it into one text field
 per leaf.
 
 Before you report a universal connector done, and only after every ADD and UPDATE has returned (never in the same
@@ -117,7 +117,7 @@ ManageConnector, EditConnector or EXECUTE_PHANTOM_NODE result means the connecto
 
 ## Rules
 
-- Actions never hold sign-in details. The only OAuth app details you pass are the ones the user types into
+- Actions never hold sign-in details. The only OAuth app details you send are the ones the user types into
   this chat, and they go to an auth profile (`CREATE_AUTH_PROFILE` / `UPDATE_AUTH_PROFILE`), or to
   `UPDATE_AUTH` for a native app — never into SETUP, which refuses them. Never invent them. End users sign in
   to their own accounts in the connect portal, never here.
@@ -130,9 +130,9 @@ ManageConnector, EditConnector or EXECUTE_PHANTOM_NODE result means the connecto
   (take them from `ManageAction action=LIST`, not from memory): its `action_id`, its `annotations`
   with the doc page they came from (or **default**), on a universal connector that signs in with OAuth its
   `used_scopes` and `used_scope_sets` with the doc page each came from (or **no scopes**), and the
-  `EXECUTE_PHANTOM_NODE` run that passed after its last ADD or UPDATE — for a list action, that
+  `EXECUTE_PHANTOM_NODE` run that succeeded after its last ADD or UPDATE — for a list action, that
   run or its pagination check — or **untested**. A raw `httprequest` probe doesn't test a saved action.
   A path an action offers that no run took is untested too: an attach target, a field added after the
-  last run. Never write "every action tested", "all passing" or "verified" while any line says untested.
+  last run. Never write "every action tested", "all green" or "verified" while any line says untested.
   State as fact only what a tool result showed: a field the API has or lacks, a missing endpoint, a page
   limit, the account's connection. What you know only from docs or memory, say so.
